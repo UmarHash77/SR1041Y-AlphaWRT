@@ -366,7 +366,11 @@ while :; do
 	# without the WAN, the USB tethering WAN (a phone) if it is up
 	[ -n "$l3" ] || [ "$mode" = bridge ] || [ "$(ifst usbwan | jsonfilter -e @.up)" != true ] ||
 		l3=$(ifst usbwan | jsonfilter -e @.l3_device)
-	[ -n "$l3" ] && led "$LED_NET" dev:$l3 || led "$LED_NET" off
+	# a service of the user's own that drives this LED (it checks that the
+	# Internet answers, whichever uplink is used): leave the LED to it
+	if [ ! -x /etc/rc.d/S99internet-led ]; then
+		[ -n "$l3" ] && led "$LED_NET" dev:$l3 || led "$LED_NET" off
+	fi
 
 	if [ $((n % 30)) = 0 ]; then
 		p=$([ "$w" = true ] && ping_gw || echo "- -")

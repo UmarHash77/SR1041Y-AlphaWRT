@@ -69,6 +69,12 @@ export default {
 		return [ mode, br ? list(br.ports).filter(lan)[0] : lan(wan) || wan == 'wan' ? wan : null ];
 	},
 
+	/* false on a board without fibre (alphawrt.board.fibre = 0, set by the
+	 * board): a router or a mesh access point, the Internet on its WAN port */
+	fibre: function() {
+		return uci.get('alphawrt', 'board', 'fibre') != '0';
+	},
+
 	portName: function(p) {
 		return p ? p.replace(/^lan(\d+)$/, function(m, n) { return fmt('LAN %s', n) }) : '?';
 	},

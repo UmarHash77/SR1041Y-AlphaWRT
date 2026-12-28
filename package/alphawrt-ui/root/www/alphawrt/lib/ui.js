@@ -5,6 +5,7 @@
  * logo, and the daisyUI pieces every page uses. Class names are written out
  * whole so ui/build.sh keeps them (see ui/input.css).
  */
+import { uci } from './rpc.js';
 
 export function h(tag, attrs, ...kids) {
 	const el = document.createElement(tag);
@@ -134,7 +135,8 @@ export function more(key, label = 'More settings', cls = 'grid gap-4 lg:grid-col
 
 export const MODES = { combo: 'Combo (fibre and router)', halfbridge: 'Half-bridge (fibre and your router)', bridge: 'Bridge (fibre only)', router: 'Router', ap: 'Mesh access point' };
 
-export function portName(p) { return p ? p.replace(/^lan(\d+)$/, 'LAN $1') : '?'; }
+/* "LAN 2", or "WAN" for the WAN port of a board without fibre */
+export function portName(p) { return !p ? '?' : p == uci.get('alphawrt', 'board', 'wan_port') ? 'WAN' : p.replace(/^lan(\d+)$/, 'LAN $1'); }
 
 /* --- forms and dialogs --- */
 

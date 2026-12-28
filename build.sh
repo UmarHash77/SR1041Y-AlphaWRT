@@ -35,6 +35,9 @@ KBASE=fcecadf4175c4cf6b98b93d613755402fafefdb5
 KTREE=https://github.com/Sirherobrine23/airoha_kernel.git
 HERE=$(cd "$(dirname "$0")" && pwd)
 DIR=${1:-openwrt}
+# DEVICE=sr1041y builds the FiberHome SR1041Y (airoha/en7528) instead
+DEVICE=${DEVICE:-gn630v}
+[ -f "$HERE/config/$DEVICE.config" ] || { echo "no config/$DEVICE.config" >&2; exit 1; }
 GIT="git -c user.name=AlphaWRT -c user.email=build@alphawrt.invalid"
 GIT_AM="$GIT am -q --committer-date-is-author-date"
 
@@ -127,16 +130,16 @@ grep -q USE_MBEDTLS=ON feeds/telephony/net/baresip/Makefile || sed -i \
 # every feed package gn630v.config selects, or defconfig silently drops it
 ./scripts/feeds install luci dnsproxy luci-proto-wireguard pbr qrencode usteer luci-app-usteer \
 	prometheus-node-exporter-lua iperf3 etherwake miniupnpd luci-app-upnp \
-	ddns-scripts luci-app-ddns htop cgi-io baresip
+	ddns-scripts luci-app-ddns htop cgi-io baresip usbmuxd
 
-cp "$HERE/config/gn630v.config" .config
+cp "$HERE/config/$DEVICE.config" .config
 printf 'CONFIG_DEVEL=y\nCONFIG_KERNEL_GIT_CLONE_URI="../../airoha-kernel"\nCONFIG_KERNEL_GIT_REF="%s"\n' "$KREF" >> .config
 # The TEL port's FXS driver (airoha_voip with the Silicon Labs ProSLIC API)
 # is proprietary: official images may carry it, but it is not distributed. Put its
 # checkout at voip/airoha_voip and the board's voice nodes at
 # voip/gn630v-voice.dtsi; without them the build works, and the Phone page
 # says the port isn't ready.
-if [ -d "$HERE/voip/airoha_voip" ] && [ -f "$HERE/voip/gn630v-voice.dtsi" ]; then
+if [ "$DEVICE" = gn630v ] && [ -d "$HERE/voip/airoha_voip" ] && [ -f "$HERE/voip/gn630v-voice.dtsi" ]; then
 	sh "$HERE/voip/airoha_voip/tools/install-openwrt.sh" .
 	rm -rf package/network/services/asterisk-chan-en75xx
 	cat "$HERE/voip/gn630v-voice.dtsi" >> target/linux/airoha/dts/en7523-skyworth_gn630v.dts
@@ -154,4 +157,4 @@ fi
 make defconfig
 make -j"$(getconf _NPROCESSORS_ONLN)"
 # flash budget: kernel, rootfs and package sizes against the 0.3.0 base
-python3 "$HERE/tools/budget.py" .
+[ "$DEVICE" != gn630v ] || python3 "$HERE/tools/budget.py" .

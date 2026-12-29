@@ -1,3 +1,11 @@
+> ## This fork: AlphaWRT for the FiberHome SR1041Y
+> An unofficial build of **[AlphaWRT by idiazraz](https://github.com/idiazraz/gn630v-alphawrt)** for the **FiberHome SR1041Y** (EN7561DU, `airoha/en7528`), the Wi-Fi 6 router TM supplies with Unifi. The SR1041Y support is by [HazzPika](https://github.com/HazzPika/SR1041Y-AlphaWRT), moved onto AlphaWRT 0.7.4 here.
+>
+> - **Images for the SR1041Y:** [this fork's releases](https://github.com/UmarHash77/SR1041Y-AlphaWRT/releases)
+> - **Install, recovery and what works:** [docs/SR1041Y.md](docs/SR1041Y.md)
+>
+> **Never swap images between the two models.** The GN630V has a different processor (ARM, not MIPS). Everything below this box is AlphaWRT's own README and is about the GN630V.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/img/alphawrt-lockup-dark.svg">

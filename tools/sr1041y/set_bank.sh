@@ -13,6 +13,18 @@ FLAG=$1
 [ "$(wc -c < "$FLAG")" = 16 ] || { echo "$FLAG is not a 16-byte flag record" >&2; exit 1; }
 A=$(find_mtd_index KernelA)
 
+# hotplug makes the /dev nodes, sometimes a moment after the UBI tools return
+wait_dev() {
+	local dev n
+	for dev in "$@"; do
+		n=0
+		while [ ! -c "$dev" ]; do
+			[ $((n += 1)) -le 5 ] || { echo "ERROR: $dev did not appear" >&2; exit 1; }
+			sleep 1
+		done
+	done
+}
+
 for d in /sys/class/ubi/ubi[0-9]*; do
 	[ -f "$d/mtd_num" ] && [ "$(cat "$d/mtd_num")" = "$A" ] && ubidetach -m "$A"
 done
@@ -20,6 +32,7 @@ ubiattach -m "$A" -d 6 >/dev/null
 trap 'ubidetach -d 6 >/dev/null 2>&1' EXIT
 [ "$(cat /sys/class/ubi/ubi6_3/name)" = "ubi_flagA" ] || { echo "vol 3 is not ubi_flagA" >&2; exit 1; }
 [ "$(cat /sys/class/ubi/ubi6_4/name)" = "ubi_flagB" ] || { echo "vol 4 is not ubi_flagB" >&2; exit 1; }
+wait_dev /dev/ubi6_3 /dev/ubi6_4
 ubiupdatevol /dev/ubi6_3 "$FLAG"
 ubiupdatevol /dev/ubi6_4 "$FLAG"
 [ "$(head -c 16 /dev/ubi6_3 | sha256sum)" = "$(sha256sum < "$FLAG")" ] || { echo "read-back mismatch" >&2; exit 1; }

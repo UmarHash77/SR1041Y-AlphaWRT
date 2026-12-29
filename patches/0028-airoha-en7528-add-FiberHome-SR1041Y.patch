@@ -18,11 +18,11 @@ now), so the kernel trx recipes come back for this board only. The serial fix
  .../etc/uci-defaults/05_alphawrt_board        |  24 ++
  .../base-files/lib/preinit/79_sr1041y_factory |  19 ++
  .../en7528/base-files/lib/upgrade/platform.sh |  29 ++-
- .../base-files/usr/sbin/alphawrt-bootbank     | 126 ++++++++++
+ .../base-files/usr/sbin/alphawrt-bootbank     | 141 ++++++++++
  target/linux/airoha/en7528/config-6.18        |   2 +-
  target/linux/airoha/image/Makefile            |  20 ++
  target/linux/airoha/image/en7528.mk           |  20 ++
- 13 files changed, 515 insertions(+), 3 deletions(-)
+ 13 files changed, 530 insertions(+), 3 deletions(-)
  create mode 100644 target/linux/airoha/dts/en7528_fiberhome_sr1041y.dts
  create mode 100755 target/linux/airoha/en7528/base-files/etc/uci-defaults/05_alphawrt_board
  create mode 100644 target/linux/airoha/en7528/base-files/lib/preinit/79_sr1041y_factory
@@ -474,10 +474,10 @@ index 2601e0c857..4a439e770c 100644
  }
 diff --git a/target/linux/airoha/en7528/base-files/usr/sbin/alphawrt-bootbank b/target/linux/airoha/en7528/base-files/usr/sbin/alphawrt-bootbank
 new file mode 100755
-index 0000000000..009a08db0f
+index 0000000000..0f38aa94d5
 --- /dev/null
 +++ b/target/linux/airoha/en7528/base-files/usr/sbin/alphawrt-bootbank
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,141 @@
 +#!/bin/sh
 +# Choose which flash bank the free bootbase boots next on the FiberHome
 +# SR1041Y. Same interface and output as the GN630V tool, so the AlphaWRT UI
@@ -519,6 +519,19 @@ index 0000000000..009a08db0f
 +	return 1
 +}
 +
++# hotplug makes the /dev nodes, sometimes a moment after ubiattach returns:
++# wait for each one, 5 s at most
++wait_dev() {
++	local dev n
++	for dev in "$@"; do
++		n=0
++		while [ ! -c "$dev" ]; do
++			[ $((n += 1)) -le 5 ] || return 1
++			sleep 1
++		done
++	done
++}
++
 +# run "$@" with bank A's UBI attached, as /dev/ubi$A_UBI
 +with_bank_a() {
 +	local attached=
@@ -526,7 +539,8 @@ index 0000000000..009a08db0f
 +		ubiattach -m "$A_MTD" -d $TMPDEV >/dev/null 2>&1 || return 1
 +		A_UBI=$TMPDEV attached=1
 +	}
-+	"$@"; local rc=$?
++	# both flag volumes, or a switch could write one and miss the other
++	wait_dev "/dev/ubi${A_UBI}_3" "/dev/ubi${A_UBI}_4" && "$@"; local rc=$?
 +	[ -n "$attached" ] && ubidetach -d $TMPDEV >/dev/null 2>&1
 +	return $rc
 +}
@@ -558,6 +572,7 @@ index 0000000000..009a08db0f
 +		ubiattach -m "$mtd" -d $((TMPDEV + 1)) >/dev/null 2>&1 || { echo "no UBI"; return 1; }
 +		dev=$((TMPDEV + 1)) attached=1
 +	}
++	wait_dev "/dev/ubi${dev}_0"
 +	magic=$(head -c 4 "/dev/ubi${dev}_0" 2>/dev/null)
 +	case "$magic" in
 +	HDR0|HDR2) version=$(dd if="/dev/ubi${dev}_0" bs=1 skip=16 count=31 2>/dev/null | tr -d '\0\n') ;;

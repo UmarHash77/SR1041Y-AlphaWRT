@@ -31,6 +31,18 @@ A=$(find_mtd_index KernelA); B=$(find_mtd_index KernelB)
 [ "$(size "$FLAG")" = 16 ] || die "$FLAG is not a 16-byte flag record"
 [ "$(size "$KERNEL")" -le $((42 * 126976)) ] || die "kernel larger than the 42 LEBs the bootbase reads"
 
+# hotplug makes the /dev nodes, sometimes a moment after the UBI tools return
+wait_dev() {
+	local dev n
+	for dev in "$@"; do
+		n=0
+		while [ ! -c "$dev" ]; do
+			[ $((n += 1)) -le 5 ] || { echo "ERROR: $dev did not appear" >&2; exit 1; }
+			sleep 1
+		done
+	done
+}
+
 detach_mtd() {
 	local d
 	for d in /sys/class/ubi/ubi[0-9]*; do
@@ -44,11 +56,14 @@ echo "== bank B: format mtd$B"
 detach_mtd "$B"
 ubiformat "/dev/mtd$B" -y -q
 ubiattach -m "$B" -d 7 >/dev/null
+wait_dev /dev/ubi7
 
 echo "== bank B: write kernel ($(size "$KERNEL") bytes) and rootfs ($(size "$ROOTFS") bytes)"
 ubimkvol /dev/ubi7 -n 0 -N ubi_kernel -t static -s "$(size "$KERNEL")" >/dev/null
+wait_dev /dev/ubi7_0
 ubiupdatevol /dev/ubi7_0 "$KERNEL"
 ubimkvol /dev/ubi7 -n 1 -N rootfs -t dynamic -s "$(size "$ROOTFS")" >/dev/null
+wait_dev /dev/ubi7_1
 ubiupdatevol /dev/ubi7_1 "$ROOTFS"
 ubimkvol /dev/ubi7 -n 2 -N rootfs_data -m >/dev/null
 
@@ -63,6 +78,7 @@ detach_mtd "$A"
 ubiattach -m "$A" -d 6 >/dev/null
 [ "$(cat /sys/class/ubi/ubi6_3/name)" = "ubi_flagA" ] || { ubidetach -d 6; die "bank A vol 3 is not ubi_flagA"; }
 [ "$(cat /sys/class/ubi/ubi6_4/name)" = "ubi_flagB" ] || { ubidetach -d 6; die "bank A vol 4 is not ubi_flagB"; }
+wait_dev /dev/ubi6_3 /dev/ubi6_4
 ubiupdatevol /dev/ubi6_3 "$FLAG"
 ubiupdatevol /dev/ubi6_4 "$FLAG"
 [ "$(head -c 16 /dev/ubi6_3 | sha256sum)" = "$(sha256sum < "$FLAG")" ] || { ubidetach -d 6; die "flagA read-back mismatch"; }

@@ -144,6 +144,8 @@ export default {
 	},
 
 	firmware(banks, board) {
+		/* the SR1041Y has no stock-web-UI image: it only takes the sysupgrade file */
+		const sysup = board.board_name == 'fiberhome,sr1041y';
 		const news = h('div');
 		update(board.release?.version).then(u => u && news.append(h('p', { class: 'text-sm mb-3' }, h('b', {}, `AlphaWRT ${u.version} is out. `),
 			h('a', { href: u.url, target: '_blank', rel: 'noopener', class: 'link link-primary' }, 'What’s new and download', icon('external', 'inline size-3.5 ml-1')))));
@@ -166,7 +168,8 @@ export default {
 				await call('file', 'remove', { path: FW }).catch(() => {});
 				return modal('This firmware can’t be installed', h('div', { class: 'space-y-2 text-sm' },
 					h('p', {}, /download it again/.test(test.stderr) ? 'The file is incomplete or damaged. Download it again, then try once more.'
-						: 'It isn’t an image for this box. Use the …tclinux-factory.bin file made for your model (an older …sysupgrade.bin works too).'),
+						: sysup ? 'It isn’t an image for this box. Use the …sysupgrade.bin file made for your model.'
+							: 'It isn’t an image for this box. Use the …tclinux-factory.bin file made for your model (an older …sysupgrade.bin works too).'),
 					test.stderr && h('pre', { class: 'text-xs whitespace-pre-wrap opacity-70' }, test.stderr)));
 			}
 
@@ -196,7 +199,7 @@ export default {
 				h('p', { class: 'text-sm opacity-80' }, 'This model can’t install an update from here yet. ',
 					h('a', { href: 'https://github.com/idiazraz/alphawrt-sk-g7220#readme', target: '_blank', rel: 'noopener', class: 'link link-primary' }, 'Its guide on GitHub'), ' says how.')));
 		return card('fibre', 'Firmware update', null, h('div', {}, news,
-			h('p', { class: 'text-sm opacity-80' }, 'Install a newer AlphaWRT from the file you downloaded (…tclinux-factory.bin). Your settings are kept unless you say otherwise.'),
+			h('p', { class: 'text-sm opacity-80' }, `Install a newer AlphaWRT from the file you downloaded (${sysup ? '…sysupgrade.bin' : '…tclinux-factory.bin'}). Your settings are kept unless you say otherwise.`),
 			h('div', { class: 'card-actions justify-end mt-3' }, h('button', { class: 'btn btn-primary btn-sm', onclick: go }, 'Choose firmware file…'))));
 	},
 
